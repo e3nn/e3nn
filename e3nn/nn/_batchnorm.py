@@ -5,7 +5,7 @@ from e3nn import o3
 from e3nn.util.jit import compile_mode
 
 
-@compile_mode("unsupported")
+@compile_mode("script")
 class BatchNorm(nn.Module):
     """Batch normalization for orthonormal representations
 
@@ -40,7 +40,7 @@ class BatchNorm(nn.Module):
         which normalization method to apply (i.e., `norm` or `component`)
     """
 
-    __constants__ = ["instance", "normalization", "irs", "affine"]
+    __constants__ = ["instance", "normalization", "irs", "affine", "include_bias"]
 
     def __init__(
         self,
@@ -96,7 +96,7 @@ class BatchNorm(nn.Module):
     def __repr__(self) -> str:
         return f"{self.__class__.__name__} ({self.irreps}, eps={self.eps}, momentum={self.momentum})"
 
-    def _roll_avg(self, curr, update) -> float:
+    def _roll_avg(self, curr, update) -> torch.Tensor:
         return (1 - self.momentum) * curr + self.momentum * update.detach()
 
     def forward(self, input) -> torch.Tensor:
@@ -117,10 +117,8 @@ class BatchNorm(nn.Module):
         dim = input.shape[-1]
         input = input.reshape(batch, -1, dim)  # [batch, sample, stacked features]
 
-        if self.training and not self.instance:
-            new_means = []
-            new_vars = []
-
+        new_means = []
+        new_vars = []
         fields = []
         ix = 0
         irm = 0
