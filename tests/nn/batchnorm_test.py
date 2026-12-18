@@ -1,6 +1,7 @@
 import torch
 from e3nn import o3
 from e3nn.nn import BatchNorm
+from e3nn.util import jit
 from e3nn.util.test import assert_equivariant
 import pytest
 
@@ -31,6 +32,23 @@ def test_modes(affine, reduce, normalization, instance) -> None:
 
     m.eval()
     m(irreps.randn(20, 20, -1))
+
+
+@pytest.mark.parametrize("affine,include_bias", [(True, True), (True, False), (False, True)])
+@pytest.mark.parametrize("instance", [True, False])
+def test_jit(affine, include_bias, instance) -> None:
+    irreps = o3.Irreps("2x0e + 1x1o")
+    m = BatchNorm(irreps, affine=affine, include_bias=include_bias, instance=instance)
+    scripted = jit.compile(m, in_place=False)
+    assert isinstance(scripted, torch.jit.ScriptModule)
+
+    x = irreps.randn(4, 3, -1)
+    torch.testing.assert_close(scripted(x), m(x))
+
+    m.eval()
+    scripted.eval()
+    x = irreps.randn(5, -1)
+    torch.testing.assert_close(scripted(x), m(x))
 
 
 @pytest.mark.parametrize("instance", [True, False])
